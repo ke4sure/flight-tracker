@@ -1,1 +1,14 @@
-{"history": [], "last_alert_price": null}
+{
+  "history": [
+    {
+      "time": "2026-12-10 00:30",
+      "price": 32034,
+      "flights": "JX802 / JX805",
+      "source": "google"
+    }
+  ],
+  "last_alert_price": null,
+  "target": 28000,
+  "fail_count": 0,
+  "last_run": "2026-12-10 00:30"
+}
