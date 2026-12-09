@@ -11,6 +11,7 @@
   body { margin:0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background:var(--bg); color:var(--ink); }
   main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
   .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
   .card { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .price { font-size: 40px; font-weight: 700; letter-spacing: -.5px; }
@@ -20,63 +21,90 @@
   table { width:100%; border-collapse: collapse; font-size: 14px; }
   td, th { padding: 8px 4px; border-bottom: 1px solid #eee; text-align:left; }
   th { color: var(--muted); font-weight: 500; }
+  .combos { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:14px; }
+  .combo { background:#f8f6f2; border-radius:12px; padding:10px; text-align:center; font-size:13px; }
+  .combo b { display:block; font-size:17px; margin-top:2px; }
+  .combo.best { outline: 2px solid var(--gold); }
 </style>
 </head>
 <body>
 <main>
   <h1>✈️ 星宇航空 TPE ⇄ NRT</h1>
-  <div class="sub">去程 1/27 10:10 → 14:20 ・ 回程 2/4 20:10 → 23:20 ・ 直飛來回</div>
+  <div class="sub">去程 1/27 10:10（JX802）・回程 2/4 追蹤 13:45 / 15:40 / 20:10</div>
 
   <div class="card">
-    <div class="sub" style="margin:0">目前最新價格</div>
+    <div class="sub" style="margin:0">目前最低價</div>
     <div class="price" id="now">—</div>
     <div id="status"></div>
+    <div class="combos" id="combos"></div>
     <div class="row">
       <span class="pill" id="target">目標價 —</span>
-      <span class="pill" id="low">歷史最低 —</span>
-      <span class="pill" id="updated">更新時間 —</span>
+      <span class="pill" id="updated">最後檢查 —</span>
     </div>
   </div>
 
-  <div class="card"><canvas id="chart" height="220"></canvas></div>
+  <div class="card" id="sellersCard" style="display:none">
+    <h2 id="sellersTitle">各網站報價</h2>
+    <table><tbody id="sellers"></tbody></table>
+  </div>
+
+  <div class="card"><canvas id="chart" height="240"></canvas></div>
 
   <div class="card">
-    <table><thead><tr><th>時間</th><th>班機</th><th>價格</th></tr></thead><tbody id="list"></tbody></table>
+    <table><thead><tr><th>時間</th><th>13:45</th><th>15:40</th><th>20:10</th></tr></thead><tbody id="list"></tbody></table>
   </div>
 </main>
 
 <script>
-const fmt = n => "NT$" + n.toLocaleString();
+const fmt = n => n == null ? "—" : "NT$" + n.toLocaleString();
+const RTS = ["13:45", "15:40", "20:10"];
+const COLORS = { "13:45": "#2e6f9e", "15:40": "#9a7b4f", "20:10": "#b4483c" };
+
 fetch("data/prices.json?t=" + Date.now()).then(r => r.json()).then(db => {
   const target = db.target || 28000;
-  const ok = db.history.filter(h => h.price != null);
+  // 舊格式（只有 price）視為 20:10
+  const hist = db.history.map(h => ({ time: h.time, prices: h.prices || (h.price != null ? { "20:10": h.price } : null) }));
+  const ok = hist.filter(h => h.prices);
   document.getElementById("target").textContent = "目標價 " + fmt(target);
+  document.getElementById("updated").textContent = "最後檢查 " + (db.last_run || "—");
   if (!ok.length) { document.getElementById("now").textContent = "尚無資料"; return; }
 
-  const last = ok[ok.length - 1];
-  const low = Math.min(...ok.map(h => h.price));
-  document.getElementById("now").textContent = fmt(last.price);
-  document.getElementById("low").textContent = "歷史最低 " + fmt(low);
-  document.getElementById("updated").textContent = "最後檢查 " + (db.last_run || last.time);
-  const diff = last.price - target;
+  const last = ok[ok.length - 1].prices;
+  const minRt = Math.min(...Object.values(last));
+  let best = minRt;
+  const s = db.sellers;
+  if (s && s.list && s.list.length) best = Math.min(best, s.list[0].price);
+  document.getElementById("now").textContent = fmt(best);
+  const diff = best - target;
   document.getElementById("status").innerHTML = diff <= 0
     ? `<span class="good">✅ 已低於目標價，快去訂！</span>`
     : `<span class="bad">還差 ${fmt(diff)} 才到目標價</span>`;
+
+  document.getElementById("combos").innerHTML = RTS.map(rt =>
+    `<div class="combo ${last[rt] === minRt ? "best" : ""}">回程 ${rt}<b>${fmt(last[rt])}</b></div>`).join("");
+
+  if (s && s.list && s.list.length) {
+    document.getElementById("sellersCard").style.display = "";
+    document.getElementById("sellersTitle").textContent = `各網站報價（回程 ${s.return_time}，${s.time} 查詢）`;
+    document.getElementById("sellers").innerHTML = s.list.map((x, i) =>
+      `<tr><td>${i === 0 ? "🏆 " : ""}${x.site}</td><td style="text-align:right">${fmt(x.price)}</td></tr>`).join("");
+  }
 
   new Chart(document.getElementById("chart"), {
     type: "line",
     data: {
       labels: ok.map(h => h.time.slice(5)),
       datasets: [
-        { label: "價格", data: ok.map(h => h.price), borderColor: "#9a7b4f", backgroundColor: "#9a7b4f", tension: .25, pointRadius: 3 },
+        ...RTS.map(rt => ({ label: "回程 " + rt, data: ok.map(h => h.prices[rt] ?? null), borderColor: COLORS[rt], backgroundColor: COLORS[rt], tension: .25, pointRadius: 2, spanGaps: true })),
         { label: "目標價", data: ok.map(() => target), borderColor: "#2e7d5b", borderDash: [6, 4], pointRadius: 0 }
       ]
     },
     options: { plugins: { legend: { position: "bottom" } }, scales: { y: { ticks: { callback: v => v.toLocaleString() } } } }
   });
 
-  document.getElementById("list").innerHTML = db.history.slice().reverse().slice(0, 30).map(h =>
-    `<tr><td>${h.time}</td><td>${h.flights || "—"}</td><td>${h.price != null ? fmt(h.price) : '<span class="bad">查詢失敗</span>'}</td></tr>`
+  document.getElementById("list").innerHTML = hist.slice().reverse().slice(0, 30).map(h =>
+    h.prices ? `<tr><td>${h.time}</td>${RTS.map(rt => `<td>${fmt(h.prices[rt])}</td>`).join("")}</tr>`
+             : `<tr><td>${h.time}</td><td colspan="3" class="bad">查詢失敗</td></tr>`
   ).join("");
 });
 </script>
