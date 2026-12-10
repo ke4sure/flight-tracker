@@ -9,6 +9,7 @@
 """
 import json
 import os
+import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
@@ -31,8 +32,22 @@ TW = timezone(timedelta(hours=8))
 hhmm = lambda t: f"{t[0]:02d}:{t[1]:02d}"
 
 
+# ---------- 修正 faster-flights 的解析 bug ----------
+# Google 頁面在 data 後面多加了欄位，原本的 rsplit 會切錯 → "Extra data" 錯誤
+def _patch_fast_flights():
+    import fast_flights.parser as P
+
+    def parse_js(js):
+        s = js.split("data:", 1)[1].lstrip()
+        payload, _ = json.JSONDecoder().raw_decode(s)   # 只讀第一個完整的 JSON，後面不管
+        return P.parse_payload(payload)
+
+    P.parse_js = parse_js
+
+
 # ---------- faster-flights：三種回程組合的價格 ----------
 def google_prices():
+    _patch_fast_flights()
     from fast_flights import (FlightQuery, Passengers, create_query,
                               get_flights, select_flight, get_return_flights)
     q = create_query(
@@ -58,33 +73,56 @@ def google_prices():
     return prices
 
 
-# ---------- SerpApi：查某個組合在各網站的報價 ----------
-def serpapi_booking_options(return_time):
+# ---------- SerpApi 共用工具 ----------
+def _serp_call(extra=None):
     base = {
         "engine": "google_flights", "departure_id": "TPE", "arrival_id": "NRT",
         "outbound_date": OUTBOUND_DATE, "return_date": RETURN_DATE, "type": "1",
         "currency": "TWD", "hl": "zh-TW", "gl": "tw", "adults": ADULTS,
         "include_airlines": "JX", "stops": "1", "api_key": SERPAPI_KEY,
     }
+    r = requests.get("https://serpapi.com/search.json", params={**base, **(extra or {})}, timeout=60)
+    r.raise_for_status()
+    d = r.json()
+    if "error" in d:
+        raise RuntimeError(d["error"])
+    return d
 
-    def call(extra=None):
-        r = requests.get("https://serpapi.com/search.json", params={**base, **(extra or {})}, timeout=60)
-        r.raise_for_status()
-        d = r.json()
-        if "error" in d:
-            raise RuntimeError(d["error"])
-        return d
 
-    def pick(d, t):
-        for o in d.get("best_flights", []) + d.get("other_flights", []):
-            if o["flights"][0]["departure_airport"]["time"].endswith(t):
-                return o
-        return None
+def _serp_options(d):
+    return d.get("best_flights", []) + d.get("other_flights", [])
 
-    out = pick(call(), hhmm(OUTBOUND_TIME))
+
+def _serp_pick(d, t):
+    return next((o for o in _serp_options(d)
+                 if o["flights"][0]["departure_airport"]["time"].endswith(t)), None)
+
+
+def _serp_returns():
+    out = _serp_pick(_serp_call(), hhmm(OUTBOUND_TIME))
     if not out:
         raise RuntimeError("SerpApi 找不到去程")
-    back = pick(call({"departure_token": out["departure_token"]}), return_time)
+    return _serp_call({"departure_token": out["departure_token"]})
+
+
+# ---------- SerpApi 備援：三種回程組合的價格（用 2 次額度） ----------
+def serpapi_return_prices():
+    d = _serp_returns()
+    wanted = {hhmm(t) for t in RETURN_TIMES}
+    prices = {}
+    for o in _serp_options(d):
+        t = o["flights"][0]["departure_airport"]["time"][-5:]
+        if t in wanted and o.get("price"):
+            prices[t] = int(o["price"])
+    if not prices:
+        raise RuntimeError("SerpApi 找不到回程")
+    return prices
+
+
+# ---------- SerpApi：查某個組合在各網站的報價（用 3 次額度） ----------
+def serpapi_booking_options(return_time):
+    call = _serp_call
+    back = _serp_pick(_serp_returns(), return_time)
     if not back:
         raise RuntimeError(f"SerpApi 找不到 {return_time} 回程")
     d = call({"booking_token": back["booking_token"]})
@@ -115,17 +153,35 @@ def main():
     now_dt = datetime.now(TW)
     now = now_dt.strftime("%Y-%m-%d %H:%M")
 
-    # 1) 每 30 分鐘：三種組合的價格
-    try:
-        prices = google_prices()
+    # 1) 每 30 分鐘：三種組合的價格（主力失敗 → SerpApi 備援，最多每 2 小時一次以免額度爆掉）
+    prices, err = None, None
+    for attempt in range(2):
+        try:
+            prices = google_prices()
+            break
+        except Exception as e:
+            err = e
+            traceback.print_exc()
+    last_fb = db.get("fallback_at")
+    if prices is None and SERPAPI_KEY and (
+            not last_fb or now_dt - datetime.fromisoformat(last_fb) > timedelta(hours=2)):
+        try:
+            prices = serpapi_return_prices()
+            db["fallback_at"] = now_dt.isoformat()
+            print("改用 SerpApi 備援成功")
+        except Exception as e:
+            err = e
+            traceback.print_exc()
+
+    if prices:
         db["fail_count"] = 0
-    except Exception as e:
+    else:
+        e = err
         print("查詢失敗：", e)
         db["history"].append({"time": now, "prices": None, "error": str(e)})
         db["fail_count"] = db.get("fail_count", 0) + 1
         if db["fail_count"] == FAIL_ALERT:
             notify("⚠️ 機票追蹤連續失敗", f"已連續 {FAIL_ALERT} 次查不到價格，請到 GitHub Actions 看錯誤訊息。", "default")
-        prices = None
 
     if prices:
         print(now, prices)
@@ -136,8 +192,9 @@ def main():
             db["history"].append({"time": now, "prices": prices})
 
     # 2) 每天 2 次：各網站報價（只查目前最便宜的組合）
-    if SERPAPI_KEY and prices and now_dt.hour in SERPAPI_HOURS \
-            and db.get("sellers_checked_hour") != now_dt.strftime("%Y-%m-%d %H"):
+    manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"   # 手動按 Run 就一定查
+    if SERPAPI_KEY and prices and (manual or (now_dt.hour in SERPAPI_HOURS
+            and db.get("sellers_checked_hour") != now_dt.strftime("%Y-%m-%d %H"))):
         best_rt = min(prices, key=prices.get)
         try:
             sellers = serpapi_booking_options(best_rt)
