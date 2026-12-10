@@ -22,13 +22,14 @@
       "time": "2026-12-10 09:41",
       "prices": {
         "20:10": 32034
-      }
+      },
+      "last_checked": "2026-12-10 14:28"
     }
   ],
   "last_alert_price": null,
   "target": 28000,
   "fail_count": 0,
-  "last_run": "2026-12-10 09:41",
+  "last_run": "2026-12-10 14:28",
   "sellers": {
     "time": "2026-12-10 09:41",
     "return_time": "20:10",
