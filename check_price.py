@@ -9,6 +9,7 @@
 """
 import json
 import os
+import time
 import traceback
 from datetime import datetime, timezone, timedelta
 
@@ -155,13 +156,14 @@ def main():
 
     # 1) 每 30 分鐘：三種組合的價格（主力失敗 → SerpApi 備援，最多每 2 小時一次以免額度爆掉）
     prices, err = None, None
-    for attempt in range(2):
+    for attempt in range(4):           # Google 回傳的結果偶爾不完整，多試幾次
         try:
             prices = google_prices()
             break
         except Exception as e:
             err = e
-            traceback.print_exc()
+            print(f"第 {attempt + 1} 次失敗：{e}")
+            time.sleep(5)
     last_fb = db.get("fallback_at")
     if prices is None and SERPAPI_KEY and (
             not last_fb or now_dt - datetime.fromisoformat(last_fb) > timedelta(hours=2)):
