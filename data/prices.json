@@ -5,10 +5,15 @@
       "price": 32034,
       "flights": "JX802 / JX805",
       "source": "google"
+    },
+    {
+      "time": "2026-12-10 09:31",
+      "prices": null,
+      "error": "Extra data: line 1 column 234 (char 233)"
     }
   ],
   "last_alert_price": null,
   "target": 28000,
-  "fail_count": 0,
-  "last_run": "2026-12-10 00:30"
+  "fail_count": 1,
+  "last_run": "2026-12-10 09:31"
 }
