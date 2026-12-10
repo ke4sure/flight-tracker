@@ -17,33 +17,36 @@
         "13:45": 29922,
         "20:10": 32034
       }
+    },
+    {
+      "time": "2026-12-10 09:41",
+      "prices": {
+        "20:10": 32034
+      }
     }
   ],
   "last_alert_price": null,
   "target": 28000,
   "fail_count": 0,
-  "last_run": "2026-12-10 09:36",
+  "last_run": "2026-12-10 09:41",
   "sellers": {
-    "time": "2026-12-10 09:36",
-    "return_time": "13:45",
+    "time": "2026-12-10 09:41",
+    "return_time": "20:10",
     "list": [
       {
-        "site": "ezTravel",
-        "price": 29910
-      },
-      {
         "site": "STARLUX Airlines",
-        "price": 29922
+        "price": 35586
       },
       {
         "site": "Gotogate",
-        "price": 30641
+        "price": 36305
       },
       {
         "site": "Jettzy",
-        "price": 31538
+        "price": 37508
       }
     ]
   },
-  "sellers_checked_hour": "2026-12-10 09"
+  "sellers_checked_hour": "2026-12-10 09",
+  "fallback_at": "2026-12-10T09:41:20.269011+08:00"
 }
