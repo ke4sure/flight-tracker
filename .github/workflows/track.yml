@@ -39,3 +39,4 @@ jobs:
           git add data/prices.json
           git commit -m "price update $(date -u +%F_%H%M)" || echo "no change"
           git pull --rebase && git push
+
