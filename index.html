@@ -21,7 +21,7 @@
   table { width:100%; border-collapse: collapse; font-size: 14px; }
   td, th { padding: 8px 4px; border-bottom: 1px solid #eee; text-align:left; }
   th { color: var(--muted); font-weight: 500; }
-  .combos { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:14px; }
+  .combos { display:grid; grid-template-columns: 1fr; gap:8px; margin-top:14px; }
   .combo { background:#f8f6f2; border-radius:12px; padding:10px; text-align:center; font-size:13px; }
   .combo b { display:block; font-size:17px; margin-top:2px; }
   .combo.best { outline: 2px solid var(--gold); }
@@ -30,7 +30,7 @@
 <body>
 <main>
   <h1>✈️ 星宇航空 TPE ⇄ NRT</h1>
-  <div class="sub">去程 1/27 10:10（JX802）・回程 2/4 追蹤 13:45 / 15:40 / 20:10</div>
+  <div class="sub">去程 1/27 10:10（JX802）・回程 2/4 20:10（JX805）</div>
 
   <div class="card">
     <div class="sub" style="margin:0">目前最低價</div>
@@ -51,13 +51,13 @@
   <div class="card"><canvas id="chart" height="240"></canvas></div>
 
   <div class="card">
-    <table><thead><tr><th>時間</th><th>13:45</th><th>15:40</th><th>20:10</th></tr></thead><tbody id="list"></tbody></table>
+    <table><thead><tr><th>時間</th><th>20:10 回程</th></tr></thead><tbody id="list"></tbody></table>
   </div>
 </main>
 
 <script>
 const fmt = n => n == null ? "—" : "NT$" + n.toLocaleString();
-const RTS = ["13:45", "15:40", "20:10"];
+const RTS = ["20:10"];
 const COLORS = { "13:45": "#2e6f9e", "15:40": "#9a7b4f", "20:10": "#b4483c" };
 
 fetch("data/prices.json?t=" + Date.now()).then(r => r.json()).then(db => {
@@ -104,7 +104,7 @@ fetch("data/prices.json?t=" + Date.now()).then(r => r.json()).then(db => {
 
   document.getElementById("list").innerHTML = hist.slice().reverse().slice(0, 30).map(h =>
     h.prices ? `<tr><td>${h.time}</td>${RTS.map(rt => `<td>${fmt(h.prices[rt])}</td>`).join("")}</tr>`
-             : `<tr><td>${h.time}</td><td colspan="3" class="bad">查詢失敗</td></tr>`
+             : `<tr><td>${h.time}</td><td colspan="1" class="bad">查詢失敗</td></tr>`
   ).join("");
 });
 </script>

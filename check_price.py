@@ -18,7 +18,7 @@ import requests
 OUTBOUND_DATE = "2027-01-27"
 RETURN_DATE = "2027-02-04"
 OUTBOUND_TIME = (10, 10)
-RETURN_TIMES = [(13, 45), (15, 40), (20, 10)]   # 想追蹤的回程起飛時間
+RETURN_TIMES = [(20, 10)]   # 只追蹤 20:10 回程
 TARGET_PRICE = 28000
 ADULTS = 1
 SERPAPI_HOURS = [12, 0]   # 台灣時間幾點查各網站報價（每次用 3 次額度，一天 2 次 ≈ 每月 180 次）
@@ -40,7 +40,7 @@ def _patch_fast_flights():
     def parse_js(js):
         s = js.split("data:", 1)[1].lstrip()
         payload, _ = json.JSONDecoder().raw_decode(s)   # 只讀第一個完整的 JSON，後面不管
-        return P.parse_payload(payload)
+        return P.parse_payload(payload, include_top_results=True)   # 連「熱門航班」區也一起讀
 
     P.parse_js = parse_js
 
