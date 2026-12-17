@@ -65,12 +65,17 @@
         "20:10": 35595
       },
       "last_checked": "2026-12-17 08:13"
+    },
+    {
+      "time": "2026-12-17 14:04",
+      "prices": null,
+      "error": "Google Flights hasn't returned any results for this query."
     }
   ],
   "last_alert_price": null,
   "target": 28000,
-  "fail_count": 0,
-  "last_run": "2026-12-17 08:13",
+  "fail_count": 1,
+  "last_run": "2026-12-17 14:04",
   "sellers": {
     "time": "2026-12-10 09:41",
     "return_time": "20:10",
