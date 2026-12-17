@@ -80,12 +80,17 @@
       "time": "2026-12-18 02:40",
       "prices": null,
       "error": "Google Flights hasn't returned any results for this query."
+    },
+    {
+      "time": "2026-12-18 06:32",
+      "prices": null,
+      "error": "Google Flights hasn't returned any results for this query."
     }
   ],
   "last_alert_price": null,
   "target": 28000,
-  "fail_count": 3,
-  "last_run": "2026-12-18 02:40",
+  "fail_count": 4,
+  "last_run": "2026-12-18 06:32",
   "sellers": {
     "time": "2026-12-10 09:41",
     "return_time": "20:10",
