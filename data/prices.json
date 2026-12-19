@@ -104,13 +104,13 @@
       "prices": {
         "20:10": 54987
       },
-      "last_checked": "2026-12-19 22:43"
+      "last_checked": "2026-12-20 02:54"
     }
   ],
   "last_alert_price": null,
   "target": 28000,
   "fail_count": 0,
-  "last_run": "2026-12-19 22:43",
+  "last_run": "2026-12-20 02:54",
   "sellers": {
     "time": "2026-12-10 09:41",
     "return_time": "20:10",
@@ -130,5 +130,5 @@
     ]
   },
   "sellers_checked_hour": "2026-12-10 09",
-  "fallback_at": "2026-12-19T22:43:58.762460+08:00"
+  "fallback_at": "2026-12-20T02:54:56.749235+08:00"
 }
